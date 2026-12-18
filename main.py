@@ -15,7 +15,7 @@ import zipfile
 
 # The grader's pinned image has no Pillow: vendor the manylinux wheel in the
 # repo and unpack it into the writable /tmp before importing.
-for whl in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "wheels", "Pillow-*.whl"))):
+for whl in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "wheels", "*.whl"))):
     dest = "/tmp/pillow_vendor"
     os.makedirs(dest, exist_ok=True)
     with zipfile.ZipFile(whl) as z:
