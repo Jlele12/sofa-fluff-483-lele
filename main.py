@@ -15,25 +15,37 @@ import zipfile
 
 # The grader's pinned image has no Pillow: vendor the manylinux wheel in the
 # repo and unpack it into the writable /output (the /tmp tmpfs is noexec)
-# before importing.
-for whl in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "wheels", "*.whl"))):
-    dest = "/output/pil_vendor"
-    os.makedirs(dest, exist_ok=True)
-    with zipfile.ZipFile(whl) as z:
+# before importing. Idempotent: if a previous run already unpacked the tree,
+# import straight from it and never touch existing files (chmod by another
+# uid would fail and kill the run).
+_dest = "/output/pil_vendor"
+if _dest not in sys.path:
+    sys.path.insert(0, _dest)
+try:
+    from PIL import Image, ImageDraw, ImageFont  # noqa: F401
+except ImportError:
+    whls = sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "wheels", "*.whl")))
+    with zipfile.ZipFile(whls[0]) as z:
         for member in z.namelist():
-            target = os.path.join(dest, member)
+            target = os.path.join(_dest, member)
             if member.endswith("/"):
-                os.makedirs(target, exist_ok=True)
-                os.chmod(target, 0o755)
+                if not os.path.isdir(target):
+                    try:
+                        os.makedirs(target, exist_ok=True)
+                        os.chmod(target, 0o755)
+                    except OSError:
+                        pass
                 continue
-            with z.open(member) as src, open(target, "wb") as out:
-                out.write(src.read())
-            mode = (z.getinfo(member).external_attr >> 16) & 0o7777
-            os.chmod(target, mode if mode & 0o111 else 0o644)
-    if dest not in sys.path:
-        sys.path.insert(0, dest)
-
-from PIL import Image, ImageDraw, ImageFont
+            if os.path.exists(target):
+                continue
+            try:
+                with open(target, "wb") as out:
+                    out.write(z.read(member))
+                mode = (z.getinfo(member).external_attr >> 16) & 0o7777
+                os.chmod(target, mode if mode & 0o111 else 0o644)
+            except OSError:
+                pass
+    from PIL import Image, ImageDraw, ImageFont
 
 S = 2048  # supersample canvas; final output is S // 2
 
