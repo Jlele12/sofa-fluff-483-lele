@@ -28,24 +28,34 @@ try:
 except ImportError:
     whls = sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "wheels", "*.whl")))
     with zipfile.ZipFile(whls[0]) as z:
-        for member in z.namelist():
-            target = os.path.join(_dest, member)
+        members = z.namelist()
+        # pass 1: directories
+        for member in members:
             if member.endswith("/"):
+                target = os.path.join(_dest, member)
                 if not os.path.isdir(target):
                     try:
                         os.makedirs(target, exist_ok=True)
                         os.chmod(target, 0o755)
-                        os.utime(target, (_FIXED, _FIXED))
                     except OSError:
                         pass
+        # pass 2: files
+        for member in members:
+            if member.endswith("/"):
                 continue
+            target = os.path.join(_dest, member)
             if os.path.exists(target):
                 continue
             try:
                 with open(target, "wb") as out:
                     out.write(z.read(member))
                 os.chmod(target, 0o755 if member.endswith(".so") else 0o644)
-                os.utime(target, (_FIXED, _FIXED))
+            except OSError:
+                pass
+        # pass 3: one fixed timestamp for the whole unpacked tree, applied last
+        for member in members:
+            try:
+                os.utime(os.path.join(_dest, member), (_FIXED, _FIXED))
             except OSError:
                 pass
     import importlib  # the failed first import cached an empty dir listing
