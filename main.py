@@ -45,6 +45,8 @@ except ImportError:
                 os.chmod(target, mode if mode & 0o111 else 0o644)
             except OSError:
                 pass
+    import importlib  # the failed first import cached an empty dir listing
+    importlib.invalidate_caches()
     from PIL import Image, ImageDraw, ImageFont
 
 S = 2048  # supersample canvas; final output is S // 2
