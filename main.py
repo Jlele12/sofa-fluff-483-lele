@@ -14,12 +14,22 @@ import sys
 import zipfile
 
 # The grader's pinned image has no Pillow: vendor the manylinux wheel in the
-# repo and unpack it into the writable /tmp before importing.
+# repo and unpack it into the writable /output (the /tmp tmpfs is noexec)
+# before importing.
 for whl in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "wheels", "*.whl"))):
-    dest = "/tmp/pillow_vendor"
+    dest = "/output/pil_vendor"
     os.makedirs(dest, exist_ok=True)
     with zipfile.ZipFile(whl) as z:
-        z.extractall(dest)
+        for member in z.namelist():
+            target = os.path.join(dest, member)
+            if member.endswith("/"):
+                os.makedirs(target, exist_ok=True)
+                os.chmod(target, 0o755)
+                continue
+            with z.open(member) as src, open(target, "wb") as out:
+                out.write(src.read())
+            mode = (z.getinfo(member).external_attr >> 16) & 0o7777
+            os.chmod(target, mode if mode & 0o111 else 0o644)
     if dest not in sys.path:
         sys.path.insert(0, dest)
 
