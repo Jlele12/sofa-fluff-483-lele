@@ -20,6 +20,7 @@ import zipfile
 # and fresh wall-clock mtimes made them differ).
 _dest = "/output/pil_vendor"
 _FIXED = 946684800  # 2000-01-01, same second for every file, every run
+sys.dont_write_bytecode = True  # no wall-clock-stamped __pycache__ in /output
 if _dest not in sys.path:
     sys.path.insert(0, _dest)
 try:
@@ -49,6 +50,10 @@ except ImportError:
                 pass
     import importlib  # the failed first import cached an empty dir listing
     importlib.invalidate_caches()
+    try:
+        os.utime(_dest, (_FIXED, _FIXED))
+    except OSError:
+        pass
     from PIL import Image, ImageDraw, ImageFont
 
 S = 2048  # supersample canvas; final output is S // 2
