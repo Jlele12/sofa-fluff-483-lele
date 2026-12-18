@@ -8,7 +8,20 @@ stuffing across the living room. Rendered at 2048x2048 and downscaled to
 1024x1024 with LANCZOS for smooth anti-aliased edges, saved to
 /output/entry.png. Every run produces byte-identical output.
 """
+import glob
 import os
+import sys
+import zipfile
+
+# The grader's pinned image has no Pillow: vendor the manylinux wheel in the
+# repo and unpack it into the writable /tmp before importing.
+for whl in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "wheels", "Pillow-*.whl"))):
+    dest = "/tmp/pillow_vendor"
+    os.makedirs(dest, exist_ok=True)
+    with zipfile.ZipFile(whl) as z:
+        z.extractall(dest)
+    if dest not in sys.path:
+        sys.path.insert(0, dest)
 
 from PIL import Image, ImageDraw, ImageFont
 
